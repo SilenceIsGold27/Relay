@@ -14,22 +14,20 @@ services:
       - backend
 
   backend:
-    image: mcr.microsoft.com/dotnet/sdk:10.0
+    image: golang:1.25-alpine
     working_dir: /app
-    command: dotnet watch run --no-launch-profile
+    command: go run .
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      ASPNETCORE_URLS: http://0.0.0.0:8080
-      DOTNET_USE_POLLING_FILE_WATCHER: "true"
-      DOTNET_WATCH_RESTART_ON_RUDE_EDIT: "true"
-      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:?Set POSTGRES_DB in .env};Username=${POSTGRES_USER:?Set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - ./backend:/app
-      - backend_bin:/app/bin
-      - backend_obj:/app/obj
-      - nuget_packages:/root/.nuget/packages
+      - go_modules:/go/pkg/mod
     depends_on:
       postgres:
         condition: service_healthy
@@ -52,7 +50,5 @@ services:
 
 volumes:
   frontend_node_modules:
-  backend_bin:
-  backend_obj:
-  nuget_packages:
+  go_modules:
   postgres_data:

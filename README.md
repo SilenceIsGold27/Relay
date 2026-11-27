@@ -1,6 +1,6 @@
 # Relay
 
-Video call app with a React (JavaScript) + Vite frontend, an ASP.NET Core (.NET 10) backend, and Postgres 17.
+Video call app with a React (JavaScript) + Vite frontend, a Go backend, and Postgres 17.
 
 ## Development
 
@@ -17,9 +17,9 @@ docker compose up
 - Database health check: http://localhost:8080/api/health
 - Postgres: `localhost:5432`, using the database, user, and password from `.env`
 
-Docker supplies Node.js and the .NET SDK. The first start downloads images and dependencies. Source files are mounted into the containers, with Vite hot reload and `dotnet watch` enabled. The frontend proxies `/api` requests to the backend.
+Docker supplies Node.js and Go. The first start downloads images and dependencies. Source files are mounted into the containers, with Vite hot reload enabled. Restart the backend container after changing Go source. The frontend proxies `/api` requests to the backend.
 
-`frontend/` contains the React app; `backend/` contains the C# API. The starter page checks the API and database connection.
+`frontend/` contains the React app; `backend/` contains the Go API. The starter page checks the API and database connection.
 
 Stop the services with:
 
@@ -41,4 +41,4 @@ npm ci
 npm run dev
 ```
 
-Run `npm run build` for a production frontend build. Local Vite proxies API requests to `http://localhost:8080`; keep the backend running through Compose.
+Run `npm run build` for a production frontend build. Local Vite proxies API requests to `http://localhost:8080`; run the Go backend from `backend/` with `go run .`, and provide `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`.
