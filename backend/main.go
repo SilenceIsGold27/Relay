@@ -10,6 +10,7 @@ import (
 	"relay/backend/internal/database"
 	"relay/backend/internal/health"
 	"relay/backend/internal/httpresponse"
+	"relay/backend/internal/users"
 
 	"github.com/go-chi/chi/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -31,6 +32,8 @@ func main() {
 	router.Head("/api", apiInfo)
 	router.Get("/api/health", healthController.Check)
 	router.Head("/api/health", healthController.Check)
+	router.Post("/api/signup", users.Signup(db))
+	users.RegisterSessionRoutes(router, db)
 
 	server := &http.Server{
 		Addr:              ":8080",

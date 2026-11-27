@@ -208,12 +208,90 @@ function HomePage() {
 }
 
 function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
-  const [notice, setNotice] = useState('')
   const isSignup = mode === 'signup'
+  const [notice, setNotice] = useState(() =>
+    !isSignup && new URLSearchParams(window.location.search).get('created') === '1'
+      ? 'Your account was created. Sign in to continue.'
+      : '',
+  )
+  const [submitting, setSubmitting] = useState(false)
+  const [checkingSession, setCheckingSession] = useState(!isSignup)
+  const [firstName, setFirstName] = useState<string | null>(null)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (isSignup) return
+    const controller = new AbortController()
+
+    async function checkSession() {
+      try {
+        const response = await fetch('/api/session', { signal: controller.signal })
+        if (response.ok) {
+          const account: { firstName: string } = await response.json()
+          setFirstName(account.firstName)
+          setNotice('')
+        } else if (response.status !== 401) {
+          setNotice('Could not check your session. Try signing in again.')
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setNotice('Could not check your session. Try signing in again.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setCheckingSession(false)
+      }
+    }
+
+    void checkSession()
+    return () => controller.abort()
+  }, [isSignup])
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setNotice('Authentication is not connected yet. Your details have not been sent.')
+    if (submitting) return
+
+    const fields = new FormData(event.currentTarget)
+    setSubmitting(true)
+    setNotice('')
+    const fallback = isSignup
+      ? 'Could not create your account. Try again.'
+      : 'Could not sign in. Try again.'
+
+    try {
+      const response = await fetch(isSignup ? '/api/signup' : '/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(fields)),
+      })
+      if (isSignup && response.status === 201) {
+        window.location.assign('/login?created=1')
+        return
+      }
+      if (!isSignup && response.status === 204) {
+        window.location.replace('/login')
+        return
+      }
+      const result = await response.json()
+      setNotice(typeof result?.error === 'string' ? result.error : fallback)
+    } catch {
+      setNotice(fallback)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleSignOut() {
+    setSubmitting(true)
+    setNotice('')
+    try {
+      const response = await fetch('/api/session', { method: 'DELETE' })
+      if (!response.ok) throw new Error('Sign-out failed')
+      setFirstName(null)
+      setNotice('You signed out.')
+    } catch {
+      setNotice('Could not sign out. Try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -241,49 +319,67 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         </section>
 
         <section className="auth-card" aria-labelledby="auth-title">
-          <div className="auth-card-heading">
-            <h2 id="auth-title">{isSignup ? 'Create your account' : 'Sign in'}</h2>
-            <p>{isSignup ? 'A few details and you’re on your way.' : 'Enter your details to continue.'}</p>
-          </div>
+          {checkingSession ? (
+            <h2 id="auth-title">Checking your session…</h2>
+          ) : firstName !== null ? (
+            <>
+              <div className="auth-card-heading">
+                <h2 id="auth-title">Welcome, {firstName}</h2>
+                <p>You are signed in to Relay.</p>
+              </div>
+              <button className="button button-primary" type="button" disabled={submitting} onClick={handleSignOut}>
+                {submitting ? 'Signing out…' : 'Sign out'}
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="auth-card-heading">
+                <h2 id="auth-title">{isSignup ? 'Create your account' : 'Sign in'}</h2>
+                <p>{isSignup ? 'A few details and you’re on your way.' : 'Enter your details to continue.'}</p>
+              </div>
 
-          <form className="auth-form" onSubmit={handleSubmit}>
-            {isSignup && (
-              <label>
-                Name
-                <input name="name" type="text" autoComplete="name" placeholder="Your name" required />
-              </label>
-            )}
-            <label>
-              Email address
-              <input name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete={isSignup ? 'new-password' : 'current-password'}
-                placeholder="At least 8 characters"
-                minLength={8}
-                required
-              />
-            </label>
-            <button className="button button-primary auth-submit" type="submit">
-              {isSignup ? 'Create account' : 'Sign in'} <ArrowIcon />
-            </button>
-          </form>
+              <form className="auth-form" onSubmit={handleSubmit}>
+                {isSignup && (
+                  <>
+                    <label>
+                      First name
+                      <input name="firstName" autoComplete="given-name" maxLength={100} required />
+                    </label>
+                    <label>
+                      Last name
+                      <input name="lastName" autoComplete="family-name" maxLength={100} required />
+                    </label>
+                  </>
+                )}
+                <label>
+                  Email address
+                  <input name="email" type="email" autoComplete="email" placeholder="you@example.com" maxLength={isSignup ? 100 : undefined} required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete={isSignup ? 'new-password' : 'current-password'}
+                    placeholder={isSignup ? "At least 8 characters" : undefined}
+                    minLength={isSignup ? 8 : undefined}
+                    required
+                  />
+                </label>
+                <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
+                  {isSignup ? (submitting ? 'Creating account…' : 'Create account') : (submitting ? 'Signing in…' : 'Sign in')} <ArrowIcon />
+                </button>
+              </form>
 
+              <p className="auth-switch">
+                {isSignup ? 'Already have an account?' : 'New to Relay?'}{' '}
+                <a href={isSignup ? '/login' : '/signup'}>
+                  {isSignup ? 'Sign in' : 'Create an account'}
+                </a>
+              </p>
+            </>
+          )}
           {notice && <p className="auth-notice" role="status">{notice}</p>}
-
-          <p className="auth-switch">
-            {isSignup ? 'Already have an account?' : 'New to Relay?'}{' '}
-            <a href={isSignup ? '/login' : '/signup'}>
-              {isSignup ? 'Sign in' : 'Create an account'}
-            </a>
-          </p>
-          <p className="auth-disclaimer">
-            Sign-in is a frontend preview; account authentication has not been connected yet.
-          </p>
         </section>
       </main>
 

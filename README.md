@@ -27,7 +27,7 @@ docker compose up
 
 Docker supplies Node.js and Go. The first start downloads images and dependencies. Source files are mounted into the containers, with Vite hot reload enabled. Restart the backend container after changing Go source. The frontend proxies `/api` requests to the backend.
 
-`frontend/` contains the React app, including the landing page and sign-in/sign-up page previews; `backend/` contains the Go API. Authentication is not connected to the backend yet.
+`frontend/` contains the React app, including the landing page and sign-in/sign-up page previews; `backend/` contains the Go API. Sign-up saves accounts in PostgreSQL and opens the sign-in page. Sign-in uses a 24-hour session stored in PostgreSQL. Apply the migrations before using either page.
 
 Stop the services with:
 
