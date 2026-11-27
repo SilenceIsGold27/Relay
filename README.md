@@ -8,7 +8,7 @@
 docker exec -w /app relay-backend-1 go run ./scripts
 ```
 
-Video call app with a React (JavaScript) + Vite frontend, a Go backend, and Postgres 17.
+Video call app with a React + TypeScript + Vite frontend, a Go backend, and Postgres 17.
 
 ## Development
 
@@ -27,7 +27,7 @@ docker compose up
 
 Docker supplies Node.js and Go. The first start downloads images and dependencies. Source files are mounted into the containers, with Vite hot reload enabled. Restart the backend container after changing Go source. The frontend proxies `/api` requests to the backend.
 
-`frontend/` contains the React app; `backend/` contains the Go API. The starter page checks the API and database connection.
+`frontend/` contains the React app, including the landing page and sign-in/sign-up page previews; `backend/` contains the Go API. Authentication is not connected to the backend yet.
 
 Stop the services with:
 
@@ -49,4 +49,4 @@ npm ci
 npm run dev
 ```
 
-Run `npm run build` for a production frontend build. Local Vite proxies API requests to `http://localhost:8080`; run the Go backend from `backend/` with `go run .`, and provide `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`.
+Run `npm run typecheck` to check the TypeScript source and `npm run build` for a production frontend build. Local Vite proxies API requests to `http://localhost:8080`; run the Go backend from `backend/` with `go run .`, and provide `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`.

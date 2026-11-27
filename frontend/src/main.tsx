@@ -1,6 +1,21 @@
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+
+type Route = 'home' | 'login' | 'signup'
+type ConnectionState = 'checking' | 'online' | 'offline'
+
+interface Connection {
+  label: string
+  state: ConnectionState
+}
+
+function routeFromPath(pathname: string): Route {
+  const path = pathname.replace(/\/+$/, '')
+  if (path === '/login') return 'login'
+  if (path === '/signup') return 'signup'
+  return 'home'
+}
 
 function ArrowIcon() {
   return (
@@ -10,8 +25,17 @@ function ArrowIcon() {
   )
 }
 
-function App() {
-  const [connection, setConnection] = useState({
+function Brand({ className = '' }: { className?: string }) {
+  return (
+    <a className={`brand ${className}`} href="/" aria-label="Relay home">
+      <span className="brand-mark" aria-hidden="true"><span /><span /></span>
+      <span>relay</span>
+    </a>
+  )
+}
+
+function HomePage() {
+  const [connection, setConnection] = useState<Connection>({
     label: 'Checking Relay services',
     state: 'checking',
   })
@@ -23,15 +47,19 @@ function App() {
         if (!response.ok) throw new Error('Health check failed')
         return response.json()
       })
-      .then((health) => {
+      .then((health: unknown) => {
+        const isHealthy = typeof health === 'object'
+          && health !== null
+          && 'status' in health
+          && health.status === 'Healthy'
         setConnection(
-          health.status === 'Healthy'
+          isHealthy
             ? { label: 'Relay services are connected', state: 'online' }
             : { label: 'Relay services need attention', state: 'offline' },
         )
       })
-      .catch((error) => {
-        if (error.name !== 'AbortError') {
+      .catch(() => {
+        if (!controller.signal.aborted) {
           setConnection({ label: 'Relay services are unavailable', state: 'offline' })
         }
       })
@@ -41,22 +69,15 @@ function App() {
   return (
     <div className="site-shell" id="top">
       <header className="site-header">
-        <a className="brand" href="#top" aria-label="Relay home">
-          <span className="brand-mark" aria-hidden="true">
-            <span />
-            <span />
-          </span>
-          <span>relay</span>
-        </a>
-
+        <Brand />
         <nav className="main-nav" aria-label="Main navigation">
           <a href="#why-relay">Why Relay</a>
           <a href="#our-approach">Our approach</a>
         </nav>
-
-        <a className="header-link" href="#why-relay">
-          Meet Relay <ArrowIcon />
-        </a>
+        <div className="account-actions">
+          <a className="header-login" href="/login">Sign in</a>
+          <a className="button button-primary button-small" href="/signup">Sign up</a>
+        </div>
       </header>
 
       <main>
@@ -72,7 +93,7 @@ function App() {
               <a className="button button-primary" href="#why-relay">
                 Discover Relay <ArrowIcon />
               </a>
-              <a className="text-link" href="#our-approach">Our approach</a>
+              <a className="text-link" href="/signup">Create an account</a>
             </div>
             <div className="connection-status" role="status" aria-live="polite">
               <span className={`status-dot ${connection.state}`} />
@@ -164,8 +185,8 @@ function App() {
               We’re building Relay around the feeling of being there. A place for the conversations
               that make distance feel a little smaller.
             </p>
-            <a className="button button-light" href="#top">
-              Back to the beginning <ArrowIcon />
+            <a className="button button-light" href="/signup">
+              Get started <ArrowIcon />
             </a>
           </div>
           <div className="approach-stamp" aria-hidden="true">
@@ -175,17 +196,107 @@ function App() {
       </main>
 
       <footer className="site-footer">
-        <a className="brand footer-brand" href="#top" aria-label="Relay home">
-          <span className="brand-mark" aria-hidden="true"><span /><span /></span>
-          <span>relay</span>
-        </a>
+        <Brand className="footer-brand" />
         <span className="footer-note">Made for being there.</span>
-        <span className="footer-status"><span className={`status-dot ${connection.state}`} />{connection.label}</span>
+        <span className="footer-status">
+          <span className={`status-dot ${connection.state}`} />
+          {connection.label}
+        </span>
       </footer>
     </div>
   )
 }
 
-createRoot(document.getElementById('root')).render(
+function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
+  const [notice, setNotice] = useState('')
+  const isSignup = mode === 'signup'
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setNotice('Authentication is not connected yet. Your details have not been sent.')
+  }
+
+  return (
+    <div className="auth-page">
+      <header className="auth-header">
+        <Brand />
+        <a className="back-link" href="/">Back to Relay</a>
+      </header>
+
+      <main className="auth-layout">
+        <section className="auth-intro">
+          <p className="eyebrow"><span className="eyebrow-mark" /> {isSignup ? 'Make room for good conversations' : 'Welcome back to Relay'}</p>
+          <h1>{isSignup ? <>Your next conversation<br /><span>starts here.</span></> : <>Good to have<br /><span>you back.</span></>}</h1>
+          <p>
+            {isSignup
+              ? 'Create your Relay account and get ready to bring your people a little closer.'
+              : 'Sign in to continue to Relay and make time for the people who matter.'}
+          </p>
+          <div className="auth-decoration" aria-hidden="true">
+            <span className="auth-decoration-ring ring-one" />
+            <span className="auth-decoration-ring ring-two" />
+            <span className="auth-decoration-dot" />
+            <span className="auth-decoration-note">Better together</span>
+          </div>
+        </section>
+
+        <section className="auth-card" aria-labelledby="auth-title">
+          <div className="auth-card-heading">
+            <h2 id="auth-title">{isSignup ? 'Create your account' : 'Sign in'}</h2>
+            <p>{isSignup ? 'A few details and you’re on your way.' : 'Enter your details to continue.'}</p>
+          </div>
+
+          <form className="auth-form" onSubmit={handleSubmit}>
+            {isSignup && (
+              <label>
+                Name
+                <input name="name" type="text" autoComplete="name" placeholder="Your name" required />
+              </label>
+            )}
+            <label>
+              Email address
+              <input name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete={isSignup ? 'new-password' : 'current-password'}
+                placeholder="At least 8 characters"
+                minLength={8}
+                required
+              />
+            </label>
+            <button className="button button-primary auth-submit" type="submit">
+              {isSignup ? 'Create account' : 'Sign in'} <ArrowIcon />
+            </button>
+          </form>
+
+          {notice && <p className="auth-notice" role="status">{notice}</p>}
+
+          <p className="auth-switch">
+            {isSignup ? 'Already have an account?' : 'New to Relay?'}{' '}
+            <a href={isSignup ? '/login' : '/signup'}>
+              {isSignup ? 'Sign in' : 'Create an account'}
+            </a>
+          </p>
+          <p className="auth-disclaimer">
+            Sign-in is a frontend preview; account authentication has not been connected yet.
+          </p>
+        </section>
+      </main>
+
+      <footer className="auth-footer">Relay · Made for being there.</footer>
+    </div>
+  )
+}
+
+function App() {
+  const route = routeFromPath(window.location.pathname)
+  return route === 'home' ? <HomePage /> : <AuthPage mode={route} />
+}
+
+createRoot(document.getElementById('root')!).render(
   <StrictMode><App /></StrictMode>,
 )
