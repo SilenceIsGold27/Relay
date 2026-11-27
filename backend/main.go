@@ -6,17 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
-	"net"
 	"net/http"
-	"net/url"
-	"os"
 	"time"
+
+	"relay/backend/internal/database"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 func main() {
-	db, err := sql.Open("pgx", databaseURL())
+	db, err := sql.Open("pgx", database.URL())
 	if err != nil {
 		log.Fatalf("configure database connection: %v", err)
 	}
@@ -48,32 +47,6 @@ func main() {
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("run server: %v", err)
 	}
-}
-
-func databaseURL() string {
-	user := os.Getenv("POSTGRES_USER")
-	password := os.Getenv("POSTGRES_PASSWORD")
-	database := os.Getenv("POSTGRES_DB")
-	if user == "" || password == "" || database == "" {
-		log.Fatal("POSTGRES_USER, POSTGRES_PASSWORD, and POSTGRES_DB are required")
-	}
-
-	host := os.Getenv("POSTGRES_HOST")
-	if host == "" {
-		host = "localhost"
-	}
-	port := os.Getenv("POSTGRES_PORT")
-	if port == "" {
-		port = "5432"
-	}
-
-	return (&url.URL{
-		Scheme:   "postgres",
-		User:     url.UserPassword(user, password),
-		Host:     net.JoinHostPort(host, port),
-		Path:     database,
-		RawQuery: "sslmode=disable",
-	}).String()
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {
