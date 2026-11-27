@@ -1,5 +1,13 @@
 # Relay
 
+## Run database migrations
+
+**Run from the repo root with the backend container running.**
+
+```sh
+docker exec -w /app relay-backend-1 go run ./scripts
+```
+
 Video call app with a React (JavaScript) + Vite frontend, a Go backend, and Postgres 17.
 
 ## Development
