@@ -1,8 +1,9 @@
 import { StrictMode, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import Dashboard from './Dashboard'
 
-type Route = 'home' | 'login' | 'signup'
+type Route = 'home' | 'login' | 'signup' | 'dashboard'
 type ConnectionState = 'checking' | 'online' | 'offline'
 
 interface Connection {
@@ -14,6 +15,7 @@ function routeFromPath(pathname: string): Route {
   const path = pathname.replace(/\/+$/, '')
   if (path === '/login') return 'login'
   if (path === '/signup') return 'signup'
+  if (path === '/dashboard') return 'dashboard'
   return 'home'
 }
 
@@ -229,6 +231,7 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           const account: { firstName: string } = await response.json()
           setFirstName(account.firstName)
           setNotice('')
+          if (!controller.signal.aborted) window.location.replace('/dashboard')
         } else if (response.status !== 401) {
           setNotice('Could not check your session. Try signing in again.')
         }
@@ -267,7 +270,7 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         return
       }
       if (!isSignup && response.status === 204) {
-        window.location.replace('/login')
+        window.location.replace('/dashboard')
         return
       }
       const result = await response.json()
@@ -390,6 +393,7 @@ function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
 
 function App() {
   const route = routeFromPath(window.location.pathname)
+  if (route === 'dashboard') return <Dashboard />
   return route === 'home' ? <HomePage /> : <AuthPage mode={route} />
 }
 

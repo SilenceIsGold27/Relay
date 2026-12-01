@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"relay/backend/internal/contacts"
 	"relay/backend/internal/database"
 	"relay/backend/internal/health"
 	"relay/backend/internal/httpresponse"
@@ -34,6 +35,7 @@ func main() {
 	router.Head("/api/health", healthController.Check)
 	router.Post("/api/signup", users.Signup(db))
 	users.RegisterSessionRoutes(router, db)
+	contacts.RegisterRoutes(router, db)
 
 	server := &http.Server{
 		Addr:              ":8080",
