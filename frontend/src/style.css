@@ -924,3 +924,9 @@ h2 {
 .contact-details { flex: 1; min-width: 120px; overflow-wrap: anywhere; }
 .contact-details p { margin: 4px 0 0; font-size: 14px; }
 @media (max-width: 620px) { .contact-form { padding: 16px; } .contact-list li .contact-actions { width: 100%; } }
+
+.dashboard-contacts h3 {
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  word-spacing: normal;
+}
