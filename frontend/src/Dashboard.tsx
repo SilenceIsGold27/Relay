@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 
 type Contact = { id: string; name: string; email: string }
 
+type CallAction = 'microphone' | 'camera' | 'share' | 'people'
+
 async function contactRequest(path = '', options: RequestInit = {}) {
   const response = await fetch(`/api/contacts${path}`, options)
   if (response.status === 401) {
@@ -19,8 +21,109 @@ async function contactRequest(path = '', options: RequestInit = {}) {
   return response
 }
 
+function CallIcon({ action }: { action: CallAction }) {
+  if (action === 'microphone') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8" /></svg>
+  }
+  if (action === 'camera') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></svg>
+  }
+  if (action === 'share') {
+    return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" /></svg>
+  }
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1m2-9a3 3 0 1 0 0-6m1 9a5 5 0 0 1 3 5" /></svg>
+}
+
+function CallPreview({ firstName, onEnd }: { firstName: string; onEnd: () => void }) {
+  const [muted, setMuted] = useState(false)
+  const [cameraOff, setCameraOff] = useState(false)
+  const initials = firstName.slice(0, 2).toUpperCase()
+
+  return (
+    <main className="call-preview-page">
+      <header className="call-preview-header">
+        <a className="brand call-brand" href="/dashboard" aria-label="Return to Relay dashboard">
+          <span className="brand-mark" aria-hidden="true"><span /><span /></span>
+          <span>relay</span>
+        </a>
+        <div className="call-room-heading">
+          <strong>Your call room</strong>
+          <span><i /> Preview mode</span>
+        </div>
+        <button className="call-close" type="button" onClick={onEnd} aria-label="Leave call preview">×</button>
+      </header>
+
+      <section className="call-preview-main" aria-labelledby="call-title">
+        <div className="call-preview-copy">
+          <p className="call-kicker"><span /> YOUR ROOM IS READY</p>
+          <h1 id="call-title">Make yourself<br /><span>at home.</span></h1>
+          <p className="call-preview-description">
+            This is your call space. Invite someone in when you’re ready to talk.
+          </p>
+        </div>
+
+        <div className="call-stage">
+          <div className="call-stage-glow" />
+          <article className={`call-person-tile ${cameraOff ? 'camera-disabled' : ''}`}>
+            <div className="call-person-art" aria-hidden="true">
+              <span className="person-orbit orbit-a" />
+              <span className="person-orbit orbit-b" />
+              <span className="person-avatar">{cameraOff ? initials : <span className="person-silhouette" />}</span>
+              <span className="person-spark spark-a">✳</span>
+              <span className="person-spark spark-b">✳</span>
+            </div>
+            <div className="call-person-label">
+              <span>{firstName} (you)</span>
+              <span className="call-speaking-indicator" aria-hidden="true"><i /><i /><i /><i /></span>
+            </div>
+          </article>
+          <article className="call-waiting-tile">
+            <span className="waiting-people-icon"><CallIcon action="people" /></span>
+            <strong>Your people will show up here</strong>
+            <span>It’s better when we’re together.</span>
+          </article>
+          <div className="call-stage-note"><span className="preview-lock">✳</span> Just you for now · Preview only</div>
+        </div>
+      </section>
+
+      <footer className="call-toolbar-wrap">
+        <div className="call-toolbar-label">CALL CONTROLS</div>
+        <div className="call-toolbar">
+          <button
+            type="button"
+            className={`call-tool ${muted ? 'is-off' : ''}`}
+            aria-pressed={!muted}
+            onClick={() => setMuted(value => !value)}
+          >
+            <CallIcon action="microphone" />
+            <span>{muted ? 'Unmute' : 'Mute'}</span>
+          </button>
+          <button
+            type="button"
+            className={`call-tool ${cameraOff ? 'is-off' : ''}`}
+            aria-pressed={!cameraOff}
+            onClick={() => setCameraOff(value => !value)}
+          >
+            <CallIcon action="camera" />
+            <span>{cameraOff ? 'Start video' : 'Stop video'}</span>
+          </button>
+          <button type="button" className="call-tool call-tool-disabled" disabled title="Available when calling is connected">
+            <CallIcon action="share" />
+            <span>Share</span>
+          </button>
+          <button type="button" className="call-end-button" onClick={onEnd}>
+            <span aria-hidden="true">×</span> Leave room
+          </button>
+        </div>
+        <p className="call-preview-footnote">Visual preview only. Audio, video, and inviting participants aren’t connected yet.</p>
+      </footer>
+    </main>
+  )
+}
+
 export default function Dashboard() {
   const [firstName, setFirstName] = useState('')
+  const [callPreviewOpen, setCallPreviewOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -141,6 +244,9 @@ export default function Dashboard() {
 
   if (loading) return <main>Checking your session...</main>
   if (!firstName) return <main><p>{notice}</p><a href="/login">Back to sign in</a></main>
+  if (callPreviewOpen) {
+    return <CallPreview firstName={firstName} onEnd={() => setCallPreviewOpen(false)} />
+  }
 
   return (
     <div className="dashboard-page">
@@ -162,6 +268,25 @@ export default function Dashboard() {
           <h1>Hello, {firstName}.</h1>
           <p>Stay connected with the people who matter.</p>
           {notice && <p role="alert">{notice}</p>}
+          <section className="call-launch-card" aria-labelledby="call-launch-title">
+            <div className="call-launch-art" aria-hidden="true">
+              <span className="launch-orbit launch-orbit-one" />
+              <span className="launch-orbit launch-orbit-two" />
+              <span className="launch-orbit launch-orbit-three" />
+              <span className="launch-spark">✳</span>
+            </div>
+            <div className="call-launch-copy">
+              <span className="call-launch-eyebrow">YOUR SPACE TOGETHER</span>
+              <h2 id="call-launch-title">A good conversation starts with hello.</h2>
+              <p>Open a room and get ready to catch up with your people.</p>
+              <button className="button button-primary call-launch-button" type="button" onClick={() => setCallPreviewOpen(true)}>
+                <span className="launch-button-icon" aria-hidden="true">↗</span>
+                Start a call
+              </button>
+              <span className="call-launch-caption">Call preview · no one will be notified</span>
+            </div>
+            <div className="call-launch-sticker" aria-hidden="true"><span>MAKE</span><span>TIME</span><span>TOGETHER</span></div>
+          </section>
           <section id="contacts" className="dashboard-contacts">
             <div className="contacts-heading">
               <h2>Your contacts</h2>
