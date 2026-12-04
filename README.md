@@ -50,3 +50,68 @@ npm run dev
 ```
 
 Run `npm run typecheck` to check the TypeScript source and `npm run build` for a production frontend build. Local Vite proxies API requests to `http://localhost:8080`; run the Go backend from `backend/` with `go run .`, and provide `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`.
+
+
+## CI/CD
+
+The project uses GitHub Actions for continuous integration
+and continuous delivery.
+
+The workflow is located at `.github/workflows/ci.yml`.
+
+### Workflow triggers
+
+- Pushes to the develop branch.
+- Pull requests targeting the develop branch.
+- Pushes to the feature/cicd branch during pipeline development.
+
+### Pipeline stages
+
+1. Backend CI
+   - Downloads Go dependencies.
+   - Runs backend unit tests.
+   - Runs Go vet.
+   - Builds the backend.
+
+2. Frontend CI
+   - Installs npm dependencies.
+   - Runs TypeScript checks.
+   - Builds the frontend for production.
+
+3. Integration Tests
+   - Starts the application using Docker Compose.
+   - Applies PostgreSQL database migrations.
+   - Checks backend and frontend availability.
+   - Verifies the frontend API proxy.
+   - Checks unauthorized access to the contacts API.
+   - Removes temporary testing containers and volumes.
+
+4. Continuous Delivery
+   - Builds the Linux backend executable.
+   - Builds the database migration executable.
+   - Packages the database migration files.
+   - Packages the production frontend.
+   - Uploads the release artifact to GitHub Actions.
+
+### Build artifacts
+
+After all pipeline stages pass, a release archive named
+`relay-linux-amd64.tar.gz` is generated.
+
+The archive contains:
+
+- Backend executable.
+- Database migration executable.
+- SQL migration files.
+- Production frontend files.
+
+Artifacts can be downloaded from the Artifacts section
+of a successful GitHub Actions workflow run.
+
+Artifacts are retained for 14 days.
+
+### Deployment
+
+The current pipeline automates testing, building and
+packaging. Automatic deployment to a hosting server
+is not yet configured.
