@@ -37,10 +37,21 @@ function Brand({ className = '' }: { className?: string }) {
 }
 
 function HomePage() {
+  const [isSignedIn, setIsSignedIn] = useState<boolean | null>(null)
   const [connection, setConnection] = useState<Connection>({
     label: 'Checking Relay services',
     state: 'checking',
   })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/session', { signal: controller.signal })
+      .then((response) => setIsSignedIn(response.ok))
+      .catch(() => {
+        if (!controller.signal.aborted) setIsSignedIn(false)
+      })
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -77,8 +88,15 @@ function HomePage() {
           <a href="#our-approach">Our approach</a>
         </nav>
         <div className="account-actions">
-          <a className="header-login" href="/login">Sign in</a>
-          <a className="button button-primary button-small" href="/signup">Sign up</a>
+          {isSignedIn === true && (
+            <a className="button button-primary button-small" href="/dashboard">My account</a>
+          )}
+          {isSignedIn === false && (
+            <>
+              <a className="header-login" href="/login">Sign in</a>
+              <a className="button button-primary button-small" href="/signup">Sign up</a>
+            </>
+          )}
         </div>
       </header>
 
