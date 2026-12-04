@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { CallCommand, CallEvent, connectDashboardSocket } from './dashboardSocket'
 
 type Contact = { id: string; name: string; email: string }
 
 type CallAction = 'microphone' | 'camera' | 'share' | 'people'
+type PendingCall =
+  | { phase: 'starting'; name: string }
+  | { phase: 'ringing' | 'incoming'; id: string; name: string }
+type DashboardCall = PendingCall | { phase: 'accepted'; id: string; name: string }
 
 async function contactRequest(path = '', options: RequestInit = {}) {
   const response = await fetch(`/api/contacts${path}`, options)
@@ -34,7 +39,7 @@ function CallIcon({ action }: { action: CallAction }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M3 20v-1a6 6 0 0 1 12 0v1m2-9a3 3 0 1 0 0-6m1 9a5 5 0 0 1 3 5" /></svg>
 }
 
-function CallPreview({ firstName, onEnd }: { firstName: string; onEnd: () => void }) {
+function CallPreview({ firstName, contactName, onEnd }: { firstName: string; contactName: string; onEnd: () => void }) {
   const [muted, setMuted] = useState(false)
   const [cameraOff, setCameraOff] = useState(false)
   const initials = firstName.slice(0, 2).toUpperCase()
@@ -47,7 +52,7 @@ function CallPreview({ firstName, onEnd }: { firstName: string; onEnd: () => voi
           <span>relay</span>
         </a>
         <div className="call-room-heading">
-          <strong>Your call room</strong>
+          <strong>Call preview with {contactName}</strong>
           <span><i /> Preview mode</span>
         </div>
         <button className="call-close" type="button" onClick={onEnd} aria-label="Leave call preview">×</button>
@@ -58,7 +63,7 @@ function CallPreview({ firstName, onEnd }: { firstName: string; onEnd: () => voi
           <p className="call-kicker"><span /> YOUR ROOM IS READY</p>
           <h1 id="call-title">Make yourself<br /><span>at home.</span></h1>
           <p className="call-preview-description">
-            This is your call space. Invite someone in when you’re ready to talk.
+            You and {contactName} are in the call preview.
           </p>
         </div>
 
@@ -79,10 +84,10 @@ function CallPreview({ firstName, onEnd }: { firstName: string; onEnd: () => voi
           </article>
           <article className="call-waiting-tile">
             <span className="waiting-people-icon"><CallIcon action="people" /></span>
-            <strong>Your people will show up here</strong>
-            <span>It’s better when we’re together.</span>
+            <strong>{contactName}</strong>
+            <span>Joined the call preview</span>
           </article>
-          <div className="call-stage-note"><span className="preview-lock">✳</span> Just you for now · Preview only</div>
+          <div className="call-stage-note"><span className="preview-lock">✳</span> Preview only</div>
         </div>
       </section>
 
@@ -115,15 +120,43 @@ function CallPreview({ firstName, onEnd }: { firstName: string; onEnd: () => voi
             <span aria-hidden="true">×</span> Leave room
           </button>
         </div>
-        <p className="call-preview-footnote">Visual preview only. Audio, video, and inviting participants aren’t connected yet.</p>
+        <p className="call-preview-footnote">Audio and video aren’t connected yet.</p>
       </footer>
     </main>
   )
 }
 
+function CallDialog({ call, onAccept, onEnd }: { call: PendingCall; onAccept: () => void; onEnd: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+
+  const incoming = call.phase === 'incoming'
+  return (
+    <dialog ref={dialog} className="call-dialog" aria-labelledby="call-dialog-title" onCancel={event => {
+      event.preventDefault()
+      if (call.phase !== 'starting') onEnd()
+    }}>
+      <h2 id="call-dialog-title">{incoming ? 'Incoming call' : `Calling ${call.name}…`}</h2>
+      {incoming && <p>{call.name} is calling you.</p>}
+      <div className="contact-actions">
+        <button className="contact-secondary" type="button" disabled={call.phase === 'starting'} onClick={onEnd}>
+          {incoming ? 'Decline' : 'Cancel call'}
+        </button>
+        {incoming && <button className="button button-primary" type="button" onClick={onAccept}>Accept call</button>}
+      </div>
+    </dialog>
+  )
+}
+
 export default function Dashboard() {
   const [firstName, setFirstName] = useState('')
-  const [callPreviewOpen, setCallPreviewOpen] = useState(false)
+  const [call, setCall] = useState<DashboardCall | null>(null)
+  const [callConnection, setCallConnection] = useState<'connecting' | 'connected' | 'disconnected'>('connecting')
+  const callSocket = useRef<ReturnType<typeof connectDashboardSocket> | null>(null)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -164,18 +197,61 @@ export default function Dashboard() {
     if (!firstName) return
 
     let disposed = false
-    let disconnect: (() => void) | undefined
+    function handleEvent(event: CallEvent) {
+      switch (event.type) {
+        case 'call.ringing':
+        case 'call.incoming':
+          setNotice('')
+          setCall({ phase: event.type === 'call.incoming' ? 'incoming' : 'ringing', id: event.callId, name: event.name })
+          break
+        case 'call.accepted':
+          setCall(current => current && current.phase !== 'starting' && current.id === event.callId
+            ? { ...current, phase: 'accepted' }
+            : current)
+          break
+        case 'call.ended':
+          setCall(current => current && current.phase !== 'starting' && current.id === event.callId ? null : current)
+          setNotice(event.message)
+          break
+        case 'call.error':
+          setCall(current => current?.phase === 'starting' ? null : current)
+          setNotice(event.message)
+      }
+    }
     void import('./dashboardSocket').then(({ connectDashboardSocket }) => {
-      if (!disposed) disconnect = connectDashboardSocket()
-    }).catch((error) => {
-      if (!disposed) console.error('Could not start the dashboard WebSocket.', error)
+      if (disposed) return
+      callSocket.current = connectDashboardSocket(handleEvent, connected => {
+        setCallConnection(connected ? 'connected' : 'disconnected')
+        if (!connected) setCall(null)
+      })
+    }).catch(() => {
+      if (!disposed) setCallConnection('disconnected')
     })
 
     return () => {
       disposed = true
-      disconnect?.()
+      callSocket.current?.close()
+      callSocket.current = null
     }
   }, [firstName])
+
+  function sendCallCommand(command: CallCommand) {
+    if (callSocket.current?.send(command)) return true
+    setCall(null)
+    setCallConnection('disconnected')
+    return false
+  }
+
+  function startCall(contact: Contact) {
+    setNotice('')
+    if (sendCallCommand({ type: 'call.start', contactId: contact.id })) {
+      setCall({ phase: 'starting', name: contact.name })
+    }
+  }
+
+  function endCall() {
+    if (call && call.phase !== 'starting') sendCallCommand({ type: 'call.end', callId: call.id })
+  }
 
   useEffect(() => {
     if (!firstName) return
@@ -261,12 +337,15 @@ export default function Dashboard() {
 
   if (loading) return <main>Checking your session...</main>
   if (!firstName) return <main><p>{notice}</p><a href="/login">Back to sign in</a></main>
-  if (callPreviewOpen) {
-    return <CallPreview firstName={firstName} onEnd={() => setCallPreviewOpen(false)} />
+  if (call?.phase === 'accepted') {
+    return <CallPreview firstName={firstName} contactName={call.name} onEnd={endCall} />
   }
 
   return (
     <div className="dashboard-page">
+      {call && <CallDialog call={call} onEnd={endCall} onAccept={() => {
+        if (call.phase === 'incoming') sendCallCommand({ type: 'call.accept', callId: call.id })
+      }} />}
       <header className="dashboard-header">
         <a className="brand" href="/" aria-label="Relay home">
           <span className="brand-mark" aria-hidden="true"><span /><span /></span>
@@ -285,25 +364,7 @@ export default function Dashboard() {
           <h1>Hello, {firstName}.</h1>
           <p>Stay connected with the people who matter.</p>
           {notice && <p role="alert">{notice}</p>}
-          <section className="call-launch-card" aria-labelledby="call-launch-title">
-            <div className="call-launch-art" aria-hidden="true">
-              <span className="launch-orbit launch-orbit-one" />
-              <span className="launch-orbit launch-orbit-two" />
-              <span className="launch-orbit launch-orbit-three" />
-              <span className="launch-spark">✳</span>
-            </div>
-            <div className="call-launch-copy">
-              <span className="call-launch-eyebrow">YOUR SPACE TOGETHER</span>
-              <h2 id="call-launch-title">A good conversation starts with hello.</h2>
-              <p>Open a room and get ready to catch up with your people.</p>
-              <button className="button button-primary call-launch-button" type="button" onClick={() => setCallPreviewOpen(true)}>
-                <span className="launch-button-icon" aria-hidden="true">↗</span>
-                Start a call
-              </button>
-              <span className="call-launch-caption">Call preview · no one will be notified</span>
-            </div>
-            <div className="call-launch-sticker" aria-hidden="true"><span>MAKE</span><span>TIME</span><span>TOGETHER</span></div>
-          </section>
+          {callConnection === 'disconnected' && <p role="status">Call connection lost. Refresh the dashboard to reconnect.</p>}
           <section id="contacts" className="dashboard-contacts">
             <div className="contacts-heading">
               <h2>Your contacts</h2>
@@ -335,6 +396,7 @@ export default function Dashboard() {
                     <span className="contact-avatar" aria-hidden="true">{contact.name.slice(0, 2).toUpperCase()}</span>
                     <div className="contact-details"><strong>{contact.name}</strong><p>{contact.email}</p></div>
                     <div className="contact-actions">
+                      <button className="button button-primary button-small" type="button" aria-label={`Call ${contact.name}`} disabled={callConnection !== 'connected' || !!call} onClick={() => startCall(contact)}>Call</button>
                       <button className="contact-secondary" type="button" disabled={saving} onClick={() => openForm(contact)}>Edit</button>
                       <button className="contact-secondary contact-delete" type="button" disabled={saving} onClick={() => void deleteContact(contact)}>Delete</button>
                     </div>

@@ -931,33 +931,20 @@ h2 {
   word-spacing: normal;
 }
 
-.call-launch-card {
-  position: relative;
-  min-height: 310px;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  margin-top: 30px;
-  padding: 42px 48px;
+.call-dialog {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid rgba(23, 58, 53, .2);
   border-radius: 14px;
-  background: #e8eee4;
+  background: #f7f6f0;
+  color: #173a35;
 }
 
-.call-launch-copy { position: relative; z-index: 1; max-width: 540px; }
-.call-launch-eyebrow { color: #78877c; font-size: 10px; font-weight: 700; letter-spacing: 1.6px; }
-.call-launch-copy h2 { max-width: 490px; margin: 12px 0 10px; font-size: clamp(29px, 3.4vw, 41px); letter-spacing: -1.7px; line-height: 1.15; }
-.call-launch-copy p { margin-bottom: 19px; color: #66766d; font-size: 13px; line-height: 1.7; }
-.call-launch-button { border: 0; cursor: pointer; font-family: inherit; }
-.launch-button-icon { font-size: 18px; font-weight: 400; line-height: 1; }
-.call-launch-caption { display: block; margin-top: 10px; color: #849087; font-size: 10px; }
-.call-launch-art { position: absolute; top: 50%; right: 12%; width: 230px; height: 230px; transform: translateY(-50%); }
-.launch-orbit { position: absolute; inset: 0; border: 1px solid rgba(23, 58, 53, .15); border-radius: 50%; }
-.launch-orbit-two { inset: 24px; border-color: rgba(23, 58, 53, .13); }
-.launch-orbit-three { inset: 53px; border-color: rgba(23, 58, 53, .1); }
-.launch-orbit::after { position: absolute; content: ''; top: 13%; right: 17%; width: 12px; height: 12px; border-radius: 50%; background: #f16d4b; }
-.launch-orbit-two::after { top: auto; right: auto; bottom: 7%; left: 18%; width: 8px; height: 8px; background: #e6b867; }
-.launch-spark { position: absolute; inset: 0; display: grid; place-items: center; color: #71947b; font-size: 58px; }
-.call-launch-sticker { position: absolute; right: 9%; bottom: 39px; width: 75px; height: 75px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid rgba(23, 58, 53, .5); border-radius: 50%; color: #52685a; font-family: 'Manrope', sans-serif; font-size: 8px; font-weight: 800; letter-spacing: 1px; line-height: 1.5; transform: rotate(9deg); }
+.call-dialog::backdrop { background: rgba(12, 37, 31, .55); }
+.call-dialog h2 { margin-bottom: 12px; overflow-wrap: anywhere; }
+.call-dialog .contact-actions { justify-content: flex-end; margin-top: 18px; }
 
 .call-preview-page {
   min-height: 100vh;
@@ -1065,9 +1052,6 @@ h2 {
 .call-preview-footnote { margin: 12px 0 0; color: #8fa498; font-size: 9px; line-height: 1.5; }
 
 @media (max-width: 900px) {
-  .call-launch-card { padding: 35px; }
-  .call-launch-art { right: 3%; opacity: .65; }
-  .call-launch-sticker { right: 4%; }
   .call-preview-main { grid-template-columns: 1fr; gap: 25px; padding: 36px 0; }
   .call-preview-copy h1 br { display: none; }
   .call-preview-copy h1 { font-size: 48px; }
@@ -1076,11 +1060,6 @@ h2 {
 }
 
 @media (max-width: 620px) {
-  .call-launch-card { min-height: 330px; padding: 27px 24px; align-items: flex-start; }
-  .call-launch-copy { max-width: 100%; }
-  .call-launch-copy h2 { max-width: 320px; font-size: 30px; }
-  .call-launch-art { top: auto; right: -30px; bottom: -95px; width: 200px; height: 200px; transform: none; opacity: .45; }
-  .call-launch-sticker { right: 15px; bottom: 20px; width: 58px; height: 58px; font-size: 6px; }
   .call-preview-page { min-height: 100svh; padding: 0 16px; overflow: auto; }
   .call-preview-header { min-height: 68px; grid-template-columns: 1fr 1fr 38px; }
   .call-brand { font-size: 18px; }
