@@ -59,6 +59,23 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!firstName) return
+
+    let disposed = false
+    let disconnect: (() => void) | undefined
+    void import('./dashboardSocket').then(({ connectDashboardSocket }) => {
+      if (!disposed) disconnect = connectDashboardSocket()
+    }).catch((error) => {
+      if (!disposed) console.error('Could not start the dashboard WebSocket.', error)
+    })
+
+    return () => {
+      disposed = true
+      disconnect?.()
+    }
+  }, [firstName])
+
+  useEffect(() => {
+    if (!firstName) return
     const controller = new AbortController()
     async function loadContacts() {
       try {

@@ -12,6 +12,7 @@ import (
 	"relay/backend/internal/health"
 	"relay/backend/internal/httpresponse"
 	"relay/backend/internal/users"
+	"relay/backend/internal/websocket"
 
 	"github.com/go-chi/chi/v5"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -36,6 +37,7 @@ func main() {
 	router.Post("/api/signup", users.Signup(db))
 	users.RegisterSessionRoutes(router, db)
 	contacts.RegisterRoutes(router, db)
+	websocket.RegisterRoutes(router, db)
 
 	server := &http.Server{
 		Addr:              ":8080",
